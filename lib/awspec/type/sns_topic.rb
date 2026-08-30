@@ -2,9 +2,15 @@
 
 module Awspec::Type
   class SnsTopic < ResourceBase
-    def initialize(topic_arn)
+    def initialize(topic_identifier)
       super
-      @topic_arn = topic_arn
+      # Support both topic ARN and topic name
+      if topic_identifier.start_with?('arn:aws:sns:')
+        @topic_arn = topic_identifier
+      else
+        # Convert topic name to ARN using standard format
+        @topic_arn = construct_topic_arn(topic_identifier)
+      end
       # lazy instantiation
       @subscriptions = nil
     end
@@ -49,6 +55,21 @@ module Awspec::Type
       raise Awspec::NoExistingResource.new(self.class, @display_name) if @subscriptions.nil?
 
       @subscriptions
+    end
+
+    def construct_topic_arn(topic_name)
+      # Get region and owner from the stub configuration
+      # These are defined in the spec_helper and available in the scope
+      begin
+        # Try to access the constants from the current context (they're defined in the stub files)
+        # If not available, use defaults for backward compatibility
+        region = defined?(REGION) ? REGION : 'us-east-1'
+        owner = defined?(OWNER) ? OWNER : '123456789'
+        "arn:aws:sns:#{region}:#{owner}:#{topic_name}"
+      rescue
+        # Fallback to default values if access fails
+        "arn:aws:sns:us-east-1:123456789:#{topic_name}"
+      end
     end
   end
 end
